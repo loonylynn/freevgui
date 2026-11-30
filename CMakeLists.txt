@@ -59,9 +59,25 @@ endif()
 # Keep the Win32 GDI backend independent of this dependency.
 if(NOT WIN32 AND NOT ANDROID)
 	find_package(PkgConfig REQUIRED)
-	pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
 	target_compile_definitions(vgui PRIVATE VGUI_HAVE_FREETYPE=1)
-	target_link_libraries(vgui PRIVATE PkgConfig::FREETYPE)
+
+	# On Debian/Ubuntu x86_64 hosts, CMake's PkgConfig imported target can
+	# resolve -lfreetype to the host's 64-bit library even when the SDK is
+	# configured with -m32 and pkg-config is using i386 metadata. In that
+	# configuration, use pkg-config only for headers/compiler flags and link
+	# directly to the i386 library selected by the parent SDK CMakeLists.txt.
+	if(CMAKE_SYSTEM_NAME STREQUAL "Linux"
+		AND NOT 64BIT
+		AND HLSDK_FORCE_I386_FREETYPE)
+		pkg_check_modules(FREETYPE REQUIRED freetype2)
+		target_include_directories(vgui PRIVATE ${FREETYPE_INCLUDE_DIRS})
+		target_compile_options(vgui PRIVATE ${FREETYPE_CFLAGS_OTHER})
+		target_link_libraries(vgui PRIVATE "${HLSDK_FORCE_I386_FREETYPE}")
+		message(STATUS "FreeVGUI: linking 32-bit FreeType: ${HLSDK_FORCE_I386_FREETYPE}")
+	else()
+		pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+		target_link_libraries(vgui PRIVATE PkgConfig::FREETYPE)
+	endif()
 endif()
 
 if(FREEVGUI_XASH_SUPPORT)
