@@ -103,6 +103,13 @@ void Label::setText( const char *str, ... )
 void Label::setFont( Scheme::SchemeFont sf )
 {
 	textImage->setFont( sf );
+
+	// Font changes affect TextImage's glyph dimensions. Refresh its cached size
+	// before asking the Label to recompute its own content bounds.
+	int w, h;
+	textImage->getTextSize( w, h );
+	textImage->setSize( w, h );
+
 	recomputeMinimumSize();
 	repaint();
 }
@@ -110,6 +117,12 @@ void Label::setFont( Scheme::SchemeFont sf )
 void Label::setFont( Font *f )
 {
 	textImage->setFont( f );
+
+	// Keep the cached TextImage bounds in sync with the selected font.
+	int w, h;
+	textImage->getTextSize( w, h );
+	textImage->setSize( w, h );
+
 	recomputeMinimumSize();
 	repaint();
 }
