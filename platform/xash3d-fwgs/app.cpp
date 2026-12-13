@@ -191,7 +191,10 @@ static void XashPaintMenuTitle( const vgui_menu_title_t *titleInfo )
 	int width, height;
 	g_rootPanel->getSize( width, height );
 
-	const char *fontName = titleInfo->font_name && titleInfo->font_name[0] ? titleInfo->font_name : "Arial";
+	char requestedFontName[sizeof( g_menuTitleFontName )];
+	snprintf( requestedFontName, sizeof( requestedFontName ), "%s",
+		titleInfo->font_name && titleInfo->font_name[0] ? titleInfo->font_name : "Arial" );
+
 	int fontSize = titleInfo->font_size > 0 ? titleInfo->font_size : 36;
 	int fontWeight = titleInfo->font_weight > 0 ? titleInfo->font_weight : 700;
 
@@ -202,16 +205,18 @@ static void XashPaintMenuTitle( const vgui_menu_title_t *titleInfo )
 	else if( fontWeight > 900 )
 		fontWeight = 900;
 
-	if( !g_menuTitleFont || strcmp( g_menuTitleFontName, fontName ) != 0 ||
+	if( !g_menuTitleFont || strcmp( g_menuTitleFontName, requestedFontName ) != 0 ||
 		g_menuTitleFontSize != fontSize || g_menuTitleFontWeight != fontWeight )
 	{
-		g_menuTitleFont = new Font( fontName, fontSize, 0, 0.0f, fontWeight, false, false, false, false );
-		snprintf( g_menuTitleFontName, sizeof( g_menuTitleFontName ), "%s", fontName );
+		Font *oldFont = g_menuTitleFont;
+		snprintf( g_menuTitleFontName, sizeof( g_menuTitleFontName ), "%s", requestedFontName );
 		g_menuTitleFontSize = fontSize;
 		g_menuTitleFontWeight = fontWeight;
+		g_menuTitleFont = new Font( g_menuTitleFontName, fontSize, 0, 0.0f, fontWeight, false, false, false, false );
 
 		g_menuTitle->setFont( g_menuTitleFont );
 		g_menuTitle2->setFont( g_menuTitleFont );
+		delete oldFont;
 	}
 
 	XashSetMenuTitleText( g_menuTitle, g_menuTitleText, titleInfo->title );
