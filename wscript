@@ -9,6 +9,17 @@ def configure(conf):
 	conf.load('fwgslib cxx11')
 	conf.check_std('cxx11', mandatory = True)
 
+	# FreeVGUI's POSIX font backend uses FreeType when available; otherwise
+	# the existing diagnostic fallback remains available.
+	conf.env.FREEVGUI_HAVE_FREETYPE = False
+	if conf.env.DEST_OS != 'win32':
+		conf.env.FREEVGUI_HAVE_FREETYPE = conf.check_cfg(
+			package = 'freetype2',
+			uselib_store = 'FREEVG_FREETYPE',
+			args = '--cflags --libs',
+			mandatory = False
+		)
+
 	if conf.env.DEST_OS != 'android':
 		if conf.env.cxxshlib_PATTERN.startswith('lib'):
 			conf.env.cxxshlib_PATTERN = conf.env.cxxshlib_PATTERN[3:]
@@ -40,6 +51,9 @@ def build(bld):
 
 	if platform == 'win32':
 		use += ['GDI32'] # the Win32 font backend rasterises through GDI
+	elif bld.env.FREEVGUI_HAVE_FREETYPE:
+		use += ['FREEVG_FREETYPE']
+		defines += ['FREEVGUI_USE_FREETYPE']
 
 	if bld.env.FREEVGUI_XASH_SUPPORT:
 		source += bld.path.ant_glob('platform/xash3d-fwgs/*.cpp')

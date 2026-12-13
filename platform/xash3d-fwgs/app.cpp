@@ -2,12 +2,18 @@
 // Copyright (C) 2024-2026 Alibek Omarov
 
 #include "support.h"
+#include "controls/label.h"
+#include "font.h"
 
 using namespace vgui;
 
 const vgui_support_api_t *vgui::g_engine = nullptr;
 Panel *vgui::g_rootPanel = nullptr;
 XashSurface *vgui::g_surface = nullptr;
+
+static Panel *g_menuPanel = nullptr;
+static Label *g_menuTitle = nullptr;
+static Font *g_menuTitleFont = nullptr;
 
 // declare as global so it installs itself as App::getInstance singleton
 static XashApp staticApp;
@@ -17,6 +23,10 @@ static void XashStartup( int width, int height )
 	if( g_rootPanel )
 	{
 		g_rootPanel->setSize( width, height );
+
+		if( g_menuPanel )
+			g_menuPanel->setSize( width, height );
+
 		return;
 	}
 
@@ -32,11 +42,43 @@ static void XashStartup( int width, int height )
 	g_surface = new XashSurface( g_rootPanel );
 	g_rootPanel->setSurfaceBaseTraverse( g_surface );
 	g_engine->DrawInit();
+
+	// Keep the menu overlay separate from ordinary in-game VGUI painting.
+	g_menuPanel = new Panel( 0, 0, width, height );
+	g_menuPanel->setPaintBorderEnabled( false );
+	g_menuPanel->setPaintBackgroundEnabled( false );
+	g_menuPanel->setPaintEnabled( false );
+	g_menuPanel->setVisible( false );
+	g_menuPanel->setParent( g_rootPanel );
+
+	// A native VGUI label is the first step toward the Source-style text title.
+	g_menuTitleFont = new Font( "Arial", 36, 0, 0.0f, 700, false, false, false, false );
+	g_menuTitle = new Label( "HALF-LIFE", 53, 70 );
+	g_menuTitle->setFont( g_menuTitleFont );
+	g_menuTitle->setFgColor( 255, 255, 255, 0 );
+	g_menuTitle->setPaintBorderEnabled( false );
+	g_menuTitle->setPaintBackgroundEnabled( false );
+	g_menuTitle->setParent( g_menuPanel );
 }
 
 static void XashShutdown( void )
 {
 	staticApp.stop();
+
+	if( g_menuPanel && g_menuTitle )
+	{
+		g_menuPanel->removeChild( g_menuTitle );
+		delete g_menuTitle;
+	}
+
+	g_menuTitle = nullptr;
+	g_menuTitleFont = nullptr;
+
+	if( g_rootPanel && g_menuPanel )
+		g_rootPanel->removeChild( g_menuPanel );
+
+	delete g_menuPanel;
+	g_menuPanel = nullptr;
 
 	delete g_rootPanel;
 	g_rootPanel = nullptr;
@@ -75,7 +117,31 @@ static void XashPaint( void )
 	g_scissor.disable();
 }
 
-static void XashFillInterface( vgui_support_interface_t *iface )
+static void XashPaintMenu( void )
+{
+	if( !g_rootPanel || !g_menuPanel || !g_surface )
+		return;
+
+	int width, height;
+	g_rootPanel->getSize( width, height );
+
+	staticApp.externalTick();
+
+	g_menuPanel->setBounds( 0, 0, width, height );
+	g_menuPanel->setVisible( true );
+	g_rootPanel->solveTraverse();
+	g_menuPanel->repaint();
+
+	g_scissor.enable();
+	g_menuPanel->paintTraverse();
+	g_scissor.disable();
+
+	// The panel is also a child of the shared game VGUI root, but is only
+	// visible to the dedicated menu paint pass.
+	g_menuPanel->setVisible( false );
+}
+
+static void XashFillInterface( vgui_support_interface_t *iface, int version )
 {
 	iface->Startup = XashStartup;
 	iface->Shutdown = XashShutdown;
@@ -85,6 +151,9 @@ static void XashFillInterface( vgui_support_interface_t *iface )
 	iface->Key = XashKey;
 	iface->MouseMove = XashMouseMove;
 	iface->TextInput = XashTextInput;
+
+	if( version >= 2 )
+		iface->MenuPaint = XashPaintMenu;
 }
 
 extern "C" int EXPORT GetVGUISupportAPI( int version, vgui_support_interface_t *iface, const vgui_support_api_t *engfuncs )
@@ -99,7 +168,7 @@ extern "C" int EXPORT GetVGUISupportAPI( int version, vgui_support_interface_t *
 	// the structure is owned by the engine, keep the pointer, not a copy
 	g_engine = engfuncs;
 
-	XashFillInterface( iface );
+	XashFillInterface( iface, version );
 
 	return version;
 }
@@ -142,7 +211,7 @@ extern "C" void EXPORT VGUI_SUPPORT_INIT( vguiapi_t *api )
 
 	g_engine = &legacyEngine;
 
-	XashFillInterface( &iface );
+	XashFillInterface( &iface, 1 );
 
 	api->Startup = iface.Startup;
 	api->Shutdown = iface.Shutdown;
