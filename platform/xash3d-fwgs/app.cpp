@@ -158,7 +158,8 @@ static void XashFillInterface( vgui_support_interface_t *iface, int version )
 
 extern "C" int EXPORT GetVGUISupportAPI( int version, vgui_support_interface_t *iface, const vgui_support_api_t *engfuncs )
 {
-	// everything we need is in the first version
+	// Version 1 provides the base renderer and input callbacks. Version 2
+	// adds the dedicated main-menu paint callback.
 	if( version < 1 )
 		return 0;
 
