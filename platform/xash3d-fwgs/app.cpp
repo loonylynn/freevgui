@@ -125,8 +125,8 @@ static void XashPaintMenu( void )
 	int width, height;
 	g_rootPanel->getSize( width, height );
 
-	staticApp.externalTick();
-
+	// This overlay is display-only. Do not tick FreeVGUI's input loop here:
+	// its root panel uses DC_NONE and would hide MainUI's cursor every frame.
 	g_menuPanel->setBounds( 0, 0, width, height );
 	g_menuPanel->setVisible( true );
 	g_rootPanel->solveTraverse();
