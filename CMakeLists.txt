@@ -35,7 +35,10 @@ file(GLOB FREEVGUI_SOURCES
 	platform/common/*.cpp
 	platform/${FREEVGUI_PLATFORM}/*.cpp)
 
-if(USE_STATIC_FREEVGUI)
+# Xash3D needs its support entry points and App singleton in both
+# linkage modes. When FreeVGUI is shared, these live in vgui.so; when it is
+# static, they are linked into the client library.
+if(USE_STATIC_FREEVGUI OR EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../engine/vgui_api.h")
 	file(GLOB FREEVGUI_XASH_SOURCES platform/xash3d-fwgs/*.cpp)
 	list(APPEND FREEVGUI_SOURCES ${FREEVGUI_XASH_SOURCES})
 	set(FREEVGUI_XASH_SUPPORT ON)
@@ -53,6 +56,15 @@ target_compile_features(vgui PUBLIC cxx_std_11)
 # the Win32 font backend rasterises through GDI
 if(WIN32)
 	target_link_libraries(vgui PRIVATE gdi32)
+endif()
+
+# POSIX fonts supplied by a game are rasterised from memory with FreeType.
+# Keep the Win32 GDI backend independent of this dependency.
+if(NOT WIN32 AND NOT ANDROID)
+	find_package(PkgConfig REQUIRED)
+	pkg_check_modules(FREETYPE REQUIRED IMPORTED_TARGET freetype2)
+	target_compile_definitions(vgui PRIVATE VGUI_HAVE_FREETYPE=1)
+	target_link_libraries(vgui PRIVATE PkgConfig::FREETYPE)
 endif()
 
 if(FREEVGUI_XASH_SUPPORT)
