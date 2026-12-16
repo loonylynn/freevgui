@@ -35,7 +35,10 @@ file(GLOB FREEVGUI_SOURCES
 	platform/common/*.cpp
 	platform/${FREEVGUI_PLATFORM}/*.cpp)
 
-if(USE_STATIC_FREEVGUI)
+# Xash3D needs its support entry points and App singleton in both
+# linkage modes. When FreeVGUI is shared, these live in vgui.so; when it is
+# static, they are linked into the client library.
+if(USE_STATIC_FREEVGUI OR EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../engine/vgui_api.h")
 	file(GLOB FREEVGUI_XASH_SOURCES platform/xash3d-fwgs/*.cpp)
 	list(APPEND FREEVGUI_SOURCES ${FREEVGUI_XASH_SOURCES})
 	set(FREEVGUI_XASH_SUPPORT ON)
